@@ -103,6 +103,9 @@ class BatchExtractionJob(BaseModel):
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
 
+    # How many results JobManager has stored; None if not in the current storage layout.
+    _stored_results: Optional[int] = None
+
     def update_progress(self):
         """Update job progress based on completed results"""
         if self.total_urls > 0:

@@ -85,7 +85,7 @@ export function AuthForm({
           {message}
         </p>
       </form>
-      <ul className="space-y-2 border-t pt-5 text-[0.9375rem]">
+      <ul className="space-y-2 pt-3 text-[0.9375rem]">
         {others.map((item) => (
           <li key={item}>
             <Link

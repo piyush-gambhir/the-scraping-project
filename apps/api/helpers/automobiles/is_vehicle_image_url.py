@@ -280,51 +280,6 @@ MODELS = [
 ]
 
 
-VEHICLE_KEYWORDS = [
-    "vehicle",
-    "car",
-    "inventory",
-    "used",
-    "new",
-    "certified",
-    "stock",
-    "vin",
-    "detail",
-    "specs",
-    "photos",
-    "images",
-    "360",
-    "assets",
-    "inv",
-]
-
-NEGATIVE_KEYWORDS = [
-    "logo",
-    "logos",
-    "icon",
-    "banner",
-    "background",
-    "floor",
-    "widget",
-    "placeholder",
-    "google",
-    "yelp",
-    "agent",
-    "staff",
-    "contact",
-    "thumbnail",
-    "header",
-    "footer",
-    "badge",
-    "splash",
-    "promo",
-    "offer",
-    "ad",
-    "sale",
-    "promotions",
-]
-
-
 NEGATIVE_KEYWORDS_PATTERN = re.compile(
     r"\b(?:logo|icon|banner|background|floor|widget|placeholder|google|yelp)\b",
     re.IGNORECASE,
@@ -335,8 +290,6 @@ VEHICLE_KEYWORDS_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-
-ID_PATTERN = r"/(?:\d{3,4}|[a-f0-9]{10,32}|[A-Za-z0-9]{6,32})/"
 
 STOCK_IMAGE_PATTERN = re.compile(
     r"(?:stock_images|inventory_images|vehicle_images|inventory|generic|oem)/.*?\.(?:jpg|jpeg|png|webp|gif)",
@@ -385,25 +338,11 @@ def matches_vehicle_image_pattern(url: str) -> bool:
     return VEHICLE_IMAGE_PATTERN.search(url.lower()) is not None
 
 
-def matches_id_pattern(url: str) -> bool:
-    """
-    Check if the URL contains a typical inventory or VIN-like ID pattern.
-    """
-    return bool(re.search(ID_PATTERN, url))
-
-
 def matches_stock_image_pattern(url: str) -> bool:
     """
     Check if the URL matches patterns associated with stock images.
     """
     return STOCK_IMAGE_PATTERN.search(url.lower()) is not None
-
-
-def matches_generic_image_pattern(url: str) -> bool:
-    """
-    Check if the URL contains any generic image pattern indicative of inventory-related images.
-    """
-    return bool(re.search(r"/(?:inv|assets)/.*?\.(?:jpg|jpeg|png|webp|tiff|gif)", url))
 
 
 def matches_non_vehicle_context(url: str) -> bool:

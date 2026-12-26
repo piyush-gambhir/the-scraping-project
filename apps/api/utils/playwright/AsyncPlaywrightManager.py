@@ -5,13 +5,6 @@ import tempfile
 import re
 from datetime import datetime
 from pathlib import Path
-import asyncio
-import json
-import time
-import tempfile
-import re
-from datetime import datetime
-from pathlib import Path
 from typing import Dict, List, Optional, Union, Any, Callable
 from dataclasses import dataclass, field
 import base64
@@ -658,19 +651,6 @@ class PlaywrightUtils:
         except Exception as e:
             logger.error(f"Failed to manually save data: {e}")
             raise
-        html_path = self.data_path / html_filename
-
-        with open(html_path, "w", encoding="utf-8") as f:
-            f.write(html)
-        saved_files["html"] = str(html_path)
-
-        network_filename = f"{url_clean}_{timestamp}_network_transactions.json"
-        network_path = self.data_path / network_filename
-
-        await self.save_network_data(str(network_path), format="transactions")
-        saved_files["network"] = str(network_path)
-
-        return saved_files
 
     async def get_inner_html(self, selector: str) -> str:
         """Get inner HTML of specific element"""

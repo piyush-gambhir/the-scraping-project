@@ -13,7 +13,7 @@ export default function AuditPage() {
         description="What the service did, newest first."
       />
       <SampleNotice />
-      <ol className="panel divide-y">
+      <ol className="panel rows">
         {SAMPLE_EVENTS.map((item) => (
           <li
             key={item.time}

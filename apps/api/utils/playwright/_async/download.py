@@ -25,8 +25,13 @@ async def wait_for_download(
     logger.debug("Waiting for download event...")
     download: Download = await page.wait_for_event("download", timeout=timeout_ms)
 
-    suggested = download.suggested_filename
-    target = save_path / suggested
+    suggested = Path(download.suggested_filename or "").name
+    if not suggested or suggested in (".", ".."):
+        raise ValueError(f"Unsafe download filename: {download.suggested_filename!r}")
+    base_dir = save_path.resolve()
+    target = (base_dir / suggested).resolve()
+    if not target.is_relative_to(base_dir):
+        raise ValueError(f"Download path escapes save_dir: {download.suggested_filename!r}")
     await download.save_as(str(target))
     logger.info("Download saved: %s", target)
-    return str(target.resolve())
+    return str(target)

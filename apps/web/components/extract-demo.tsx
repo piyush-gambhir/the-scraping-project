@@ -105,7 +105,7 @@ const EXAMPLES: Example[] = [
           {mark("author", "By Ines Okafor", "font-medium")}
           {mark("publish_date", "14 March 2026", "text-[#6b6b6b]")}
         </div>
-        <div className="w-full space-y-2.5 border-t border-[#e5e5e5] pt-5">
+        <div className="w-full space-y-2.5 pt-3">
           {[100, 96, 98, 62].map((width) => (
             <div
               key={width}
@@ -152,7 +152,7 @@ const EXAMPLES: Example[] = [
           to
           {mark("salary_max", "€78,000")}
         </p>
-        <div className="w-full border-t border-[#e5e5e5] pt-5">
+        <div className="w-full pt-3">
           <p className="mb-2 font-semibold">What you bring</p>
           {mark(
             "requirements",
@@ -207,6 +207,46 @@ export function ExtractDemo() {
     return () => clearTimeout(timer);
   }, [active, index, touched, visible]);
 
+  // The value lifts off the page and lands in the JSON.
+  useEffect(() => {
+    if (!visible || !window.matchMedia("(min-width: 64rem)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const find = (side: string) =>
+      root.current?.querySelector<HTMLElement>(`[data-${side}="${active}"]`);
+    const from = find("from");
+    const to = find("to");
+    if (!root.current || !from || !to) return;
+    const base = root.current.getBoundingClientRect();
+    const start = from.getBoundingClientRect();
+    const end = to.getBoundingClientRect();
+    const chip = document.createElement("span");
+    chip.className = "flying-value";
+    chip.setAttribute("aria-hidden", "true");
+    chip.textContent = from.textContent;
+    chip.style.left = `${start.left - base.left}px`;
+    chip.style.top = `${start.top - base.top}px`;
+    root.current.append(chip);
+    const x = end.left - start.left + 8;
+    const y = end.top - start.top;
+    const flight = chip.animate(
+      [
+        { transform: "none", opacity: 1 },
+        {
+          transform: `translate(${x / 2}px, ${y / 2 - 28}px) scale(1.06)`,
+          opacity: 1,
+          offset: 0.5,
+        },
+        { transform: `translate(${x}px, ${y}px) scale(0.8)`, opacity: 0 },
+      ],
+      { duration: 720, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
+    );
+    flight.onfinish = () => chip.remove();
+    return () => {
+      flight.cancel();
+      chip.remove();
+    };
+  }, [active, index, visible]);
+
   const choose = (field: string) => {
     setTouched(true);
     setActive(field);
@@ -215,6 +255,7 @@ export function ExtractDemo() {
   const mark: Mark = (field, children, className = "") => (
     <button
       type="button"
+      data-from={field}
       aria-label={`Show ${field} in the result`}
       onMouseEnter={() => choose(field)}
       onFocus={() => choose(field)}
@@ -230,11 +271,11 @@ export function ExtractDemo() {
   );
 
   return (
-    <div ref={root} className="frame">
+    <div ref={root} className="frame relative">
       <div
         role="group"
         aria-label="Example page"
-        className="scroll-none flex gap-1 overflow-x-auto border-b px-3 py-2.5"
+        className="scroll-none flex gap-1 overflow-x-auto px-3 py-2.5"
       >
         {EXAMPLES.map((item, itemIndex) => (
           <button
@@ -254,7 +295,7 @@ export function ExtractDemo() {
 
       <div className="grid lg:grid-cols-2">
         <div className="flex min-w-0 flex-col bg-white text-[#171717]">
-          <p className="truncate border-b border-[#ebebeb] px-5 py-3 font-mono text-xs text-[#6b6b6b]">
+          <p className="truncate bg-[#f4f4f2] px-5 py-3 font-mono text-xs text-[#6b6b6b]">
             {example.url}
           </p>
           <div className="flex min-h-[23rem] flex-1 flex-col justify-center p-5 sm:p-8 lg:h-[26rem]">
@@ -262,8 +303,8 @@ export function ExtractDemo() {
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col border-t bg-surface-1 lg:border-t-0 lg:border-l">
-          <p className="border-b px-5 py-3 font-mono text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-col bg-surface-1">
+          <p className="px-5 py-3 font-mono text-xs text-muted-foreground">
             {example.schema}.json
           </p>
           <div className="flex flex-1 flex-col justify-center px-3 py-5 font-mono text-[0.8125rem] leading-relaxed">
@@ -272,6 +313,7 @@ export function ExtractDemo() {
               <button
                 key={field}
                 type="button"
+                data-to={field}
                 aria-label={`Show ${field} on the page`}
                 onMouseEnter={() => choose(field)}
                 onFocus={() => choose(field)}
@@ -283,9 +325,7 @@ export function ExtractDemo() {
                 <span className="text-muted-foreground">
                   &quot;{field}&quot;:
                 </span>{" "}
-                <span
-                  className={typeof value === "number" ? "text-brand" : ""}
-                >
+                <span className={typeof value === "number" ? "text-brand" : ""}>
                   {Array.isArray(value)
                     ? `[${value.map((item) => JSON.stringify(item)).join(", ")}]`
                     : JSON.stringify(value)}
