@@ -16,12 +16,38 @@ class PlaywrightScraper(BaseScraper):
         self.browser: Optional[Browser] = None
         self.context: Optional[BrowserContext] = None
         self._initialized = False
+        self._lock = asyncio.Lock()
+        self._launch: Optional[asyncio.Task] = None
+        self._closed = False
 
-    async def _initialize(self):
-        """Initialize Playwright browser"""
-        if self._initialized:
-            return
+    async def _initialize(self) -> BrowserContext:
+        """Return the browser context, launching the browser if it is not running"""
+        if self._initialized and self.browser.is_connected():
+            return self.context
 
+        # Concurrent callers share one launch and its outcome. The shield keeps it
+        # going for the others when one caller is cancelled.
+        if self._launch is None or self._launch.done():
+            self._launch = asyncio.create_task(self._launch_browser())
+        return await asyncio.shield(self._launch)
+
+    async def _launch_browser(self) -> BrowserContext:
+        async with self._lock:
+            if self._closed:
+                raise RuntimeError("Playwright scraper is closed")
+            await self._close()
+            try:
+                # launch() has its own time limit, but the steps around it have none,
+                # and every caller is waiting for this one attempt.
+                async with asyncio.timeout(self.config.timeout + 30):
+                    return await self._start()
+            except BaseException as e:
+                await self._close()
+                if isinstance(e, TimeoutError):
+                    raise RuntimeError("Timed out starting the browser") from e
+                raise
+
+    async def _start(self) -> BrowserContext:
         try:
             self.playwright = await async_playwright().start()
 
@@ -58,10 +84,45 @@ class PlaywrightScraper(BaseScraper):
 
             self._initialized = True
             logger.info("Playwright scraper initialized successfully")
+            return self.context
 
         except Exception as e:
             logger.error("Failed to initialize Playwright scraper", error=str(e))
             raise
+
+    async def _new_page(self, context: BrowserContext) -> Page:
+        """Open a page, relaunching the browser once if it has died"""
+        try:
+            return await self._open_page(context)
+        except Exception as e:
+            # Other pages may still be using the browser, so only replace a dead one.
+            if not await self._is_dead(context):
+                raise
+            if self.context is context:
+                logger.warning("Browser is gone, relaunching", error=str(e))
+                self._initialized = False
+        context = await self._initialize()
+        return await self._open_page(context)
+
+    async def _open_page(self, context: BrowserContext) -> Page:
+        # new_page() has no time limit of its own, so a frozen browser would keep
+        # every caller waiting for ever.
+        try:
+            async with asyncio.timeout(self.config.timeout + 30):
+                return await context.new_page()
+        except TimeoutError as e:
+            raise RuntimeError("Timed out opening a page") from e
+
+    async def _is_dead(self, context: BrowserContext) -> bool:
+        # is_connected() stays true when the Playwright driver process dies, so make
+        # a cheap round trip instead. Only a "closed" error is proof: a browser that
+        # is slow or reports something else may still be serving other pages.
+        try:
+            async with asyncio.timeout(5):
+                await context.cookies()
+            return False
+        except Exception as e:
+            return "closed" in str(e)
 
     async def scrape(
         self, url: str, mode: ScrapingMode = ScrapingMode.DYNAMIC, **kwargs
@@ -69,11 +130,11 @@ class PlaywrightScraper(BaseScraper):
         """Scrape content from URL using Playwright"""
         start_time = time.time()
 
-        await self._initialize()
+        context = await self._initialize()
 
         page = None
         try:
-            page = await self.context.new_page()
+            page = await self._new_page(context)
 
             response = await page.goto(url, timeout=self.config.timeout * 1000)
 
@@ -249,11 +310,11 @@ class PlaywrightScraper(BaseScraper):
         self, url: str, output_path: str, full_page: bool = True
     ) -> bool:
         """Take screenshot of the page"""
-        await self._initialize()
+        context = await self._initialize()
 
         page = None
         try:
-            page = await self.context.new_page()
+            page = await self._new_page(context)
             await page.goto(url, timeout=self.config.timeout * 1000)
 
             await page.wait_for_load_state("networkidle", timeout=10000)
@@ -271,11 +332,11 @@ class PlaywrightScraper(BaseScraper):
 
     async def extract_links(self, url: str) -> List[Dict[str, str]]:
         """Extract all links from the page"""
-        await self._initialize()
+        context = await self._initialize()
 
         page = None
         try:
-            page = await self.context.new_page()
+            page = await self._new_page(context)
             await page.goto(url, timeout=self.config.timeout * 1000)
 
             links = await page.evaluate("""
@@ -300,17 +361,26 @@ class PlaywrightScraper(BaseScraper):
                 await page.close()
 
     async def cleanup(self):
-        """Clean up Playwright resources"""
-        try:
-            if self.context:
-                await self.context.close()
-            if self.browser:
-                await self.browser.close()
-            if self.playwright:
-                await self.playwright.stop()
+        """Close the browser for good, after any launch that is still running"""
+        self._closed = True
+        async with self._lock:
+            await self._close()
+        logger.info("Playwright scraper cleaned up")
 
-            self._initialized = False
-            logger.info("Playwright scraper cleaned up successfully")
-
-        except Exception as e:
-            logger.error("Cleanup failed", error=str(e))
+    async def _close(self):
+        """Close whatever is open. One failing step does not skip the others."""
+        self._initialized = False
+        for name, method in (
+            ("context", "close"),
+            ("browser", "close"),
+            ("playwright", "stop"),
+        ):
+            resource = getattr(self, name)
+            if resource is None:
+                continue
+            try:
+                async with asyncio.timeout(10):
+                    await getattr(resource, method)()
+            except Exception as e:
+                logger.error("Cleanup failed", resource=name, error=repr(e))
+            setattr(self, name, None)
