@@ -18,7 +18,7 @@ Add a key to `apps/api/.env` and restart the API. A provider without a key is no
 
 - If a request has `preferred_provider`, that provider is used when it is healthy.
 - Otherwise, the one with the lowest estimated cost is used.
-- If the call fails, the request is tried again with other providers.
+- If the call fails, each other healthy provider is tried once. After that, providers are tried again, up to 4 attempts in total.
 
 The result lists `provider_used`, `model_used`, `tokens_used` and `cost_estimate`. The cost is an estimate. Your provider's bill has the exact amount.
 

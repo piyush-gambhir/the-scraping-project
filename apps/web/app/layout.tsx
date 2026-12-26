@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 
-import SearchDialog from "@/components/search-dialog";
+import SearchDialog from "@/components/lazy-search-dialog";
 import { site } from "@/lib/site";
 
 import "./globals.css";
@@ -43,10 +43,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  colorScheme: "dark",
+  themeColor: "#0a0a0a",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -54,10 +52,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}
+      className={`dark ${geist.variable} ${geistMono.variable} font-sans antialiased`}
     >
       <body className="flex min-h-svh flex-col">
-        <RootProvider search={{ SearchDialog }}>{children}</RootProvider>
+        <RootProvider search={{ SearchDialog }} theme={{ forcedTheme: "dark" }}>
+          {children}
+        </RootProvider>
       </body>
     </html>
   );

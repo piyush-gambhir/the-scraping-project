@@ -123,33 +123,61 @@ class CacheManager:
         except Exception as e:
             logger.error("URL cache invalidation failed", url=url, error=str(e))
 
+    _SCAN_BATCH_SIZE = 250
+
+    async def _iter_cache_batches(self, pattern: str):
+        """Yield cache keys in bounded batches using non-blocking SCAN."""
+        batch = []
+        async for key in self.redis.scan_iter(match=pattern, count=self._SCAN_BATCH_SIZE):
+            batch.append(key)
+            if len(batch) >= self._SCAN_BATCH_SIZE:
+                yield batch
+                batch = []
+        if batch:
+            yield batch
+
     async def clear_expired(self) -> int:
         """Remove expired cache entries and return number removed"""
         await self._initialize()
 
         try:
             pattern = f"{self.cache_prefix}:*"
-            keys = await self.redis.keys(pattern)
-
             expired_count = 0
-            for key in keys:
-                ttl = await self.redis.ttl(key)
-                if ttl == -1:
-                    cached_data = await self.redis.get(key)
-                    if cached_data:
-                        try:
-                            result_dict = json.loads(cached_data)
-                            created_at = datetime.fromisoformat(
-                                result_dict.get("created_at", "")
-                            )
-                            if datetime.utcnow() - created_at > timedelta(
-                                seconds=self.default_ttl
-                            ):
-                                await self.redis.delete(key)
-                                expired_count += 1
-                        except:
-                            await self.redis.delete(key)
-                            expired_count += 1
+
+            async for keys in self._iter_cache_batches(pattern):
+                ttl_pipe = self.redis.pipeline(transaction=False)
+                for key in keys:
+                    ttl_pipe.ttl(key)
+                ttls = await ttl_pipe.execute()
+
+                no_ttl_keys = [key for key, ttl in zip(keys, ttls) if ttl == -1]
+                if not no_ttl_keys:
+                    continue
+
+                get_pipe = self.redis.pipeline(transaction=False)
+                for key in no_ttl_keys:
+                    get_pipe.get(key)
+                values = await get_pipe.execute()
+
+                to_delete = []
+                for key, cached_data in zip(no_ttl_keys, values):
+                    if not cached_data:
+                        continue
+                    try:
+                        result_dict = json.loads(cached_data)
+                        created_at = datetime.fromisoformat(
+                            result_dict.get("created_at", "")
+                        )
+                        if datetime.utcnow() - created_at > timedelta(
+                            seconds=self.default_ttl
+                        ):
+                            to_delete.append(key)
+                    except Exception:
+                        to_delete.append(key)
+
+                if to_delete:
+                    await self.redis.delete(*to_delete)
+                    expired_count += len(to_delete)
 
             if expired_count > 0:
                 logger.info("Expired cache entries removed", count=expired_count)
@@ -165,20 +193,24 @@ class CacheManager:
 
         try:
             pattern = f"{self.cache_prefix}:*"
-            keys = await self.redis.keys(pattern)
-
-            total_entries = len(keys)
+            total_entries = 0
             total_size = 0
             expired_entries = 0
 
-            for key in keys:
-                size = await self.redis.memory_usage(key)
-                if size:
-                    total_size += size
+            async for keys in self._iter_cache_batches(pattern):
+                total_entries += len(keys)
+                pipe = self.redis.pipeline(transaction=False)
+                for key in keys:
+                    pipe.memory_usage(key)
+                    pipe.ttl(key)
+                results = await pipe.execute()
 
-                ttl = await self.redis.ttl(key)
-                if ttl == -2:
-                    expired_entries += 1
+                for i in range(0, len(results), 2):
+                    size, ttl = results[i], results[i + 1]
+                    if size:
+                        total_size += size
+                    if ttl == -2:
+                        expired_entries += 1
 
             return {
                 "total_entries": total_entries,

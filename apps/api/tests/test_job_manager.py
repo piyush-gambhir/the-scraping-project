@@ -1,7 +1,9 @@
 import json
 
 import pytest
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from utils.queue import job_manager
 from utils.queue.job_manager import JobManager
 
 
@@ -118,3 +120,61 @@ async def test_get_queue_stats_uses_single_pipeline():
         "failed": 1,
         "total_jobs": 2,
     }
+
+
+class _IdleRedis:
+    """Empty queue. Like redis-py, a blocking pop fails if the socket timeout is not longer."""
+
+    def __init__(self, manager, socket_timeout):
+        self.manager = manager
+        self.socket_timeout = socket_timeout
+        self.waits = []
+
+    def __await__(self):
+        yield from ()
+        return self
+
+    async def brpop(self, key, timeout=0):
+        self.waits.append(timeout)
+        if len(self.waits) == 3:
+            self.manager._shutdown = True
+        if timeout == 0 or timeout >= self.socket_timeout:
+            raise RedisTimeoutError("Timeout reading from redis")
+        return None
+
+
+@pytest.mark.asyncio
+async def test_idle_worker_waits_less_than_the_socket_timeout(monkeypatch):
+    jm = JobManager()
+    errors = []
+    sleeps = []
+
+    async def fake_sleep(seconds):
+        sleeps.append(seconds)
+
+    class _Logger:
+        def info(self, *args, **kwargs):
+            pass
+
+        def error(self, event, **kwargs):
+            errors.append(event)
+
+    # 5 seconds is the redis-py default when no socket_timeout is passed.
+    monkeypatch.setattr(
+        job_manager.aioredis,
+        "from_url",
+        lambda url, socket_timeout=5, **kwargs: _IdleRedis(jm, socket_timeout),
+    )
+    monkeypatch.setattr(job_manager, "ExtractionEngine", lambda: None)
+    monkeypatch.setattr(job_manager.settings, "job_workers", 1)
+    monkeypatch.setattr(job_manager, "logger", _Logger())
+    monkeypatch.setattr(job_manager.asyncio, "sleep", fake_sleep)
+
+    await jm.initialize()
+    await jm._workers[0]
+
+    assert len(jm.redis.waits) == 3
+    # Leave room for network delay and a briefly blocked event loop.
+    assert all(0 < wait <= jm.redis.socket_timeout - 2 for wait in jm.redis.waits)
+    assert errors == []
+    assert sleeps == []

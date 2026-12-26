@@ -19,7 +19,7 @@ The API reads `apps/api/.env`. For provider keys, see [providers](/docs/provider
 | --- | --- | --- |
 | `HEADLESS_BROWSER` | `true` | Run without a visible window |
 | `BROWSER_TIMEOUT` | `30` | Seconds to wait for a page |
-| `MAX_CONCURRENT_BROWSERS` | `5` | Browsers open at the same time |
+| `MAX_CONCURRENT_BROWSERS` | `5` | Pages `/scrape/html` opens at the same time in each API worker. Further requests wait. |
 | `RESPECT_ROBOTS` | `true` | Follow `robots.txt` |
 | `PROXIES_ENABLED` | `false` | Use the proxies in `PROXY_LIST` |
 | `PROXY_LIST` | not set | Proxy addresses, separated by commas |
