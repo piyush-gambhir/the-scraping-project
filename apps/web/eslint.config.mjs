@@ -12,7 +12,7 @@ const eslintConfig = [
     },
   },
   {
-    ignores: [".source/**", "node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts"],
+    ignores: [".source/**", "node_modules/**", ".next/**", "out/**", ".cloudflare/**", "build/**", "next-env.d.ts"],
   },
 ];
 

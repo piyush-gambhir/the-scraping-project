@@ -1,4 +1,7 @@
+import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor
+
 from pytubefix import YouTube
 from pytubefix.exceptions import VideoUnavailable
 import yt_dlp
@@ -7,10 +10,21 @@ from utils.logger import setup_logger
 
 logger = setup_logger(__name__)
 
+# One thread: pytubefix caches the player script in module globals, and two videos
+# with the same title are written to the same file.
+_pytube_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="pytube")
+
 
 async def download_youtube_video_pytube(
     url: str, output_path: str = "./tmp/youtube/videos"
 ) -> ScriptResponseModel:
+    """Downloads a YouTube video using pytubefix, off the event loop."""
+    return await asyncio.get_running_loop().run_in_executor(
+        _pytube_executor, _download_youtube_video_pytube, url, output_path
+    )
+
+
+def _download_youtube_video_pytube(url: str, output_path: str) -> ScriptResponseModel:
     """Downloads a YouTube video using pytubefix."""
     try:
         os.makedirs(output_path, exist_ok=True)

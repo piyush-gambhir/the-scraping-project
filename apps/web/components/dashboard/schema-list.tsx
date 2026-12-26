@@ -13,7 +13,7 @@ function Rows({
   path: string;
 }) {
   return (
-    <ul className="panel divide-y">
+    <ul className="panel rows">
       {schemas.map((schema) => (
         <li key={schema.name}>
           <Link

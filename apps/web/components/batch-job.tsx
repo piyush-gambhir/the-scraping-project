@@ -63,7 +63,7 @@ export function BatchJob() {
           return (
             <li
               key={row.path}
-              className="flex items-center justify-between gap-4 border-t px-5 py-3.5"
+              className="flex items-center justify-between gap-4 px-5 py-3.5 odd:bg-surface-1/60"
             >
               <span className="truncate font-mono text-xs">{row.path}</span>
               <span

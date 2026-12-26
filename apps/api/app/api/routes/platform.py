@@ -483,8 +483,10 @@ async def get_cache_statistics(api_key_name: str = Depends(require_api_key)):
     from utils.caching import CacheManager
 
     cm = CacheManager()
-    stats = await cm.get_cache_stats()
-    return stats
+    try:
+        return await cm.get_cache_stats()
+    finally:
+        await cm.cleanup()
 
 
 @router.delete("/admin/cache/cleanup")
@@ -492,8 +494,11 @@ async def cleanup_expired_cache(api_key_name: str = Depends(require_api_key)):
     from utils.caching import CacheManager
 
     cm = CacheManager()
-    cleaned = await cm.clear_expired()
-    return {"message": f"Cleaned up {cleaned} expired cache entries"}
+    try:
+        cleaned = await cm.clear_expired()
+        return {"message": f"Cleaned up {cleaned} expired cache entries"}
+    finally:
+        await cm.cleanup()
 
 
 @router.get("/providers")

@@ -212,6 +212,16 @@ async def dashboard_home():
                 });
             }
             
+            function escapeHtml(value) {
+                return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;',
+                }[ch]));
+            }
+
             function updateProvidersGrid(providers) {
                 const providersGrid = document.getElementById('providers-grid');
                 let html = '';
@@ -220,12 +230,13 @@ async def dashboard_home():
                     const successRate = stats.requests > 0 ? (stats.successes / stats.requests * 100).toFixed(1) : 0;
                     const isHealthy = providers.health[provider];
                     const statusClass = isHealthy ? 'status-healthy' : 'status-error';
+                    const safeProvider = escapeHtml(provider.toUpperCase());
                     
                     html += `
                         <div class="provider-card">
                             <h4>
                                 <span class="status-indicator ${statusClass}"></span>
-                                ${provider.toUpperCase()}
+                                ${safeProvider}
                             </h4>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px;">
                                 <div>

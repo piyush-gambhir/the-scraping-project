@@ -29,7 +29,7 @@ export default function WebhooksPage() {
         }
       />
       <div className="grid gap-8 lg:grid-cols-2">
-        <dl className="divide-y border-y">
+        <dl className="rows overflow-hidden rounded-xl">
           {[
             [
               "Set the address",
@@ -51,9 +51,7 @@ export default function WebhooksPage() {
           ))}
         </dl>
         <div className="panel self-start overflow-hidden">
-          <p className="border-b px-4 py-3 text-sm font-medium">
-            Example request body
-          </p>
+          <p className="px-4 py-3 text-sm font-medium">Example request body</p>
           <pre className="overflow-x-auto bg-surface-1 p-4 font-mono text-[0.8125rem] leading-relaxed">
             {PAYLOAD}
           </pre>

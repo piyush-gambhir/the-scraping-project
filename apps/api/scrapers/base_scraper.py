@@ -1,9 +1,12 @@
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any, List
+from typing import TYPE_CHECKING, Optional, Dict, Any, List, Tuple
 from pydantic import BaseModel
 from enum import Enum
 import asyncio
 import structlog
+
+if TYPE_CHECKING:
+    from bs4 import BeautifulSoup
 
 logger = structlog.get_logger()
 
@@ -54,12 +57,33 @@ class BaseScraper(ABC):
         """Clean up resources"""
         pass
 
-    def _extract_metadata(self, content: str, url: str) -> Dict[str, Any]:
-        """Extract basic metadata from content"""
+    def _process_content(self, content: str, url: str) -> Tuple[Dict[str, Any], str]:
+        """
+        Return the metadata and the cleaned text of a page, parsing it once for both.
+
+        CPU-bound and synchronous: call it in a worker thread.
+        """
         from bs4 import BeautifulSoup
 
         try:
             soup = BeautifulSoup(content, "html.parser")
+        except Exception:
+            # Each step then parses for itself and reports the error its own way.
+            soup = None
+
+        # Order matters: metadata only reads the tree, cleaning removes parts of it.
+        metadata = self._extract_metadata(content, url, soup)
+        return metadata, self._clean_content(content, soup)
+
+    def _extract_metadata(
+        self, content: str, url: str, soup: Optional["BeautifulSoup"] = None
+    ) -> Dict[str, Any]:
+        """Extract basic metadata from content. Does not modify `soup`."""
+        from bs4 import BeautifulSoup
+
+        try:
+            if soup is None:
+                soup = BeautifulSoup(content, "html.parser")
 
             metadata = {
                 "title": "",
@@ -143,12 +167,15 @@ class BaseScraper(ABC):
                 "error": str(e),
             }
 
-    def _clean_content(self, content: str) -> str:
-        """Clean and optimize HTML content for LLM processing"""
+    def _clean_content(
+        self, content: str, soup: Optional["BeautifulSoup"] = None
+    ) -> str:
+        """Clean and optimize HTML content for LLM processing. Modifies `soup`."""
         from bs4 import BeautifulSoup
 
         try:
-            soup = BeautifulSoup(content, "html.parser")
+            if soup is None:
+                soup = BeautifulSoup(content, "html.parser")
 
             unwanted_tags = [
                 "script",
@@ -164,27 +191,6 @@ class BaseScraper(ABC):
 
             for tag_name in unwanted_tags:
                 for tag in soup.find_all(tag_name):
-                    tag.decompose()
-
-            unwanted_classes = [
-                "advertisement",
-                "ads",
-                "sidebar",
-                "navigation",
-                "nav",
-                "header",
-                "footer",
-                "menu",
-                "social",
-                "share",
-                "related",
-                "comments",
-            ]
-
-            for class_name in unwanted_classes:
-                for tag in soup.find_all(
-                    class_=lambda x: x and class_name in " ".join(x).lower()
-                ):
                     tag.decompose()
 
             main_content = None
