@@ -15,6 +15,12 @@ from enum import Enum
 
 logger = structlog.get_logger()
 
+# The blocking pop has to end well before the client gives up on the socket. If the
+# client gives up first, an idle worker logs an error and stops listening for a while,
+# and a job that Redis hands over at that moment is lost.
+REDIS_SOCKET_TIMEOUT = 5
+QUEUE_WAIT_TIMEOUT = REDIS_SOCKET_TIMEOUT - 3
+
 
 def _dump(data: Dict[str, Any]) -> str:
     return json.dumps(
@@ -61,7 +67,9 @@ class JobManager:
     async def initialize(self):
         """Initialize Redis connection and start workers"""
         try:
-            self.redis = await aioredis.from_url(settings.redis_url)
+            self.redis = await aioredis.from_url(
+                settings.redis_url, socket_timeout=REDIS_SOCKET_TIMEOUT
+            )
             self.extraction_engine = ExtractionEngine()
 
             num_workers = getattr(settings, "job_workers", 3)
@@ -238,7 +246,8 @@ class JobManager:
         while not self._shutdown:
             try:
                 job_data = await self.redis.brpop(
-                    [self.pending_queue, self.old_pending_queue], timeout=5
+                    [self.pending_queue, self.old_pending_queue],
+                    timeout=QUEUE_WAIT_TIMEOUT,
                 )
 
                 if not job_data:

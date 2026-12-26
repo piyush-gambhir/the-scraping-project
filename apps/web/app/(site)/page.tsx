@@ -2,8 +2,10 @@ import { ServerCodeBlock } from "fumadocs-ui/components/codeblock.rsc";
 import Link from "next/link";
 
 import { BatchJob } from "@/components/batch-job";
+import { CardFan } from "@/components/card-fan";
 import { CodeTabs } from "@/components/code-tabs";
 import { ExtractDemo } from "@/components/extract-demo";
+import { PAGES } from "@/components/page-card";
 import { StepTiles } from "@/components/step-tiles";
 import { PROVIDERS, SELECTION } from "@/lib/providers";
 import { site } from "@/lib/site";
@@ -60,33 +62,44 @@ export default function HomePage() {
   return (
     <>
       <section className="sky">
-        <div className="site-container pt-16 pb-16 sm:pt-20 sm:pb-20">
-          <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-end">
-            <h1 className="display-1">Turn any web page into clean JSON</h1>
-            <div>
-              <p className="lead">
-                Name the fields you want. An LLM finds them on the page, and the
-                result is checked against your schema.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link href="/scraping" className="btn btn-primary">
-                  Build a request
-                </Link>
-                <Link href="/docs/quickstart" className="btn btn-secondary">
-                  Read the quickstart
-                </Link>
-              </div>
-            </div>
+        <div className="hero-copy site-container flex flex-col items-center pt-14 text-center">
+          <h1 className="display-1 max-w-3xl">
+            Turn any web page into clean JSON
+          </h1>
+          <p className="lead mt-5 max-w-lg">
+            Name the fields you want. An LLM finds them on the page, and the
+            result is checked against your schema.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link href="/scraping" className="btn btn-primary">
+              Build a request
+            </Link>
+            <Link href="/docs/quickstart" className="btn btn-secondary">
+              Read the quickstart
+            </Link>
           </div>
-          <div className="mt-12 sm:mt-16">
-            <ExtractDemo />
-          </div>
+        </div>
+        <div className="mt-12 sm:mt-14">
+          <CardFan cards={PAGES} />
         </div>
       </section>
 
-      <section id="how-it-works" className="border-t">
+      <section>
         <div className="site-container site-section">
-          <div className="max-w-2xl">
+          <div className="mb-12 max-w-3xl">
+            <h2 className="display-2">Watch the values leave the page</h2>
+            <p className="lead mt-4">
+              Pick a page, then point at anything on it to see where it lands in
+              the result.
+            </p>
+          </div>
+          <ExtractDemo />
+        </div>
+      </section>
+
+      <section id="how-it-works">
+        <div className="site-container site-section">
+          <div className="max-w-3xl">
             <h2 className="display-2">Describe the data, not the page</h2>
             <p className="lead mt-4">
               The same schema works on every page that contains that
@@ -112,7 +125,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="batches" className="border-t">
+      <section id="batches">
         <div className="site-container site-section grid items-start gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-20">
           <BatchJob />
           <div className="max-lg:order-first">
@@ -121,11 +134,11 @@ export default function HomePage() {
               Batch jobs run in the background. Follow the progress, get a
               signed webhook when the job is done, then download the results.
             </p>
-            <dl className="mt-7 text-sm">
+            <dl className="-mx-3 mt-7 text-sm">
               {EXPORTS.map(([file, detail]) => (
                 <div
                   key={file}
-                  className="grid grid-cols-[8.5rem_1fr] gap-4 border-t py-3"
+                  className="grid grid-cols-[8.5rem_1fr] gap-4 rounded-lg px-3 py-3 odd:bg-surface-1"
                 >
                   <dt className="font-mono text-[0.8125rem]">{file}</dt>
                   <dd className="text-muted-foreground">{detail}</dd>
@@ -142,26 +155,26 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="providers" className="border-t">
+      <section id="providers">
         <div className="site-container site-section">
-          <div className="max-w-2xl">
+          <div className="max-w-3xl">
             <h2 className="display-2">Bring your own model keys</h2>
             <p className="lead mt-4">
               Add keys for one provider or all six. Choose a provider for each
               request, or let the service find the cheapest one that is healthy.
             </p>
           </div>
-          <ul className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
+          <ul className="mt-14 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {PROVIDERS.map((provider) => (
               <li
                 key={provider.id}
-                className="bg-surface-2 px-5 py-7 text-center font-medium tracking-[-0.01em] sm:py-9 sm:text-lg"
+                className="rounded-2xl bg-surface-1 px-6 py-6 text-[clamp(1.5rem,2.6vw,2.125rem)] leading-tight font-medium tracking-[-0.035em] sm:pt-16"
               >
                 {provider.name}
               </li>
             ))}
           </ul>
-          <dl className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="mt-14 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {SELECTION.map((step) => (
               <div key={step.title}>
                 <dt className="display-3">{step.title}</dt>
@@ -174,7 +187,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section id="self-host" className="border-t">
+      <section id="self-host">
         <div className="site-container site-section grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-20">
           <div>
             <h2 className="display-2">Run it on your own server</h2>
@@ -190,7 +203,7 @@ export default function HomePage() {
               Self-hosting guide
             </Link>
           </div>
-          <div className="landing-code min-w-0 overflow-hidden rounded-xl border bg-surface-2">
+          <div className="landing-code min-w-0 overflow-hidden rounded-2xl bg-surface-2">
             <ServerCodeBlock lang="bash" code={COMPOSE} />
           </div>
         </div>

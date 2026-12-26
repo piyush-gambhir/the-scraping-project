@@ -124,7 +124,7 @@ export function RequestBuilder() {
             <div
               role="group"
               aria-label="Number of pages"
-              className="flex rounded-lg border bg-surface-1 p-1"
+              className="flex rounded-lg bg-surface-1 p-1"
             >
               {(["single", "batch"] as const).map((item) => (
                 <button
@@ -255,7 +255,7 @@ export function RequestBuilder() {
               />
             </div>
           </div>
-          <ul className="mt-5 divide-y rounded-xl border">
+          <ul className="mt-5 rows overflow-hidden rounded-xl">
             {PAGE_OPTIONS.map(({ key, label, help }) => (
               <li key={key}>
                 <label className="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
@@ -282,7 +282,7 @@ export function RequestBuilder() {
 
       <aside className="min-w-0 xl:sticky xl:top-24 xl:self-start">
         <div className="panel overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b px-3 py-2">
+          <div className="flex items-center justify-between gap-2 px-3 py-2">
             <div role="group" aria-label="Format" className="flex">
               {(["curl", "json"] as const).map((item) => (
                 <button
@@ -304,7 +304,7 @@ export function RequestBuilder() {
           >
             {output}
           </pre>
-          <div className="border-t p-4">
+          <div className="p-4">
             {problem ? (
               <p role="alert" className="mb-3 text-sm text-destructive">
                 {problem}

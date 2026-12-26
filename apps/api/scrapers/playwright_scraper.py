@@ -89,9 +89,10 @@ class PlaywrightScraper(BaseScraper):
             else:
                 content = await self._scrape_interactive(page, kwargs)
 
-            metadata = self._extract_metadata(content, url)
-
-            cleaned_content = self._clean_content(content)
+            # Parsing a big page takes seconds of CPU: keep it off the event loop.
+            metadata, cleaned_content = await asyncio.to_thread(
+                self._process_content, content, url
+            )
 
             load_time = time.time() - start_time
 

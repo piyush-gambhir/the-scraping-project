@@ -1,3 +1,5 @@
+import logging
+
 from utils.logger import setup_logger
 logger = setup_logger(__name__)
 
@@ -13,7 +15,7 @@ def capture_message(client, message: str, level: str = 'info'):
     """
     if client:
         try:
-            logger.log(getattr(logging, level.upper(), 'info'),
+            logger.log(getattr(logging, level.upper(), logging.INFO),
                        f"Capturing message: {message}")
             client.capture_message(message)
         except Exception as e:

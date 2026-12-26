@@ -1,4 +1,5 @@
 import time
+import os
 from typing import Dict, Optional
 from fastapi import HTTPException, Request
 import structlog
@@ -39,10 +40,11 @@ class RateLimiter:
         if api_key_name:
             return f"api_key:{api_key_name}"
         
-        client_ip = request.client.host
-        forwarded_for = request.headers.get("X-Forwarded-For")
-        if forwarded_for:
-            client_ip = forwarded_for.split(",")[0].strip()
+        client_ip = request.client.host if request.client else "unknown"
+        if os.getenv("TRUST_PROXY_HEADERS", "").lower() in ("1", "true", "yes"):
+            forwarded_for = request.headers.get("X-Forwarded-For")
+            if forwarded_for:
+                client_ip = forwarded_for.split(",")[0].strip() or client_ip
         
         return f"ip:{client_ip}"
     

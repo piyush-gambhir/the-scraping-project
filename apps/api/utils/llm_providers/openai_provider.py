@@ -202,9 +202,31 @@ class OpenAIProvider(BaseLLMProvider):
                 results: _List[LLMResponse] = []
                 for i in range(len(requests)):
                     item = by_id.get(f"req-{i}") or {}
-                    body = item.get("response", {}).get("body", {})
+                    item_error = item.get("error")
+                    response = item.get("response") or {}
+                    status_code = response.get("status_code")
+                    body = response.get("body") or {}
                     choices = body.get("choices") or []
-                    message = choices[0].get("message", {}) if choices else {}
+                    if item_error or (isinstance(status_code, int) and status_code >= 400) or not choices:
+                        err_msg = (
+                            item_error.get("message")
+                            if isinstance(item_error, dict)
+                            else str(item_error or body.get("error") or f"Batch item failed (status={status_code})")
+                        )
+                        results.append(
+                            LLMResponse(
+                                content="",
+                                tokens_used=0,
+                                cost_estimate=0.0,
+                                provider="openai",
+                                model=requests[i].model or self._default_model,
+                                processing_time=0.0,
+                                success=False,
+                                error_message=err_msg,
+                            )
+                        )
+                        continue
+                    message = choices[0].get("message", {})
                     content = message.get("content", "")
                     usage = body.get("usage") or {}
                     prompt_tokens = usage.get("prompt_tokens", 0)

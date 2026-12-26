@@ -21,6 +21,13 @@ from app.config import settings
 
 logger = structlog.get_logger()
 
+# Page text sent to the LLM is limited to the first MAX_CHUNKS chunks (400,000
+# characters). At about 4 characters per token that is 100,000 tokens. A 128k-token
+# context (gpt-4o-mini) minus max_tokens=4000 for the answer leaves 124,000, so
+# 24,000 stay free for the prompts, the schema and text that needs more tokens.
+MAX_CHUNK_CHARS = 40_000
+MAX_CHUNKS = 10
+
 
 class ExtractionEngine:
     def __init__(self):
@@ -140,13 +147,7 @@ class ExtractionEngine:
                     processing_time=time.time() - start_time,
                 )
 
-            content_for_llm = scraping_result.content
-            max_chars = 40_000
-            if len(content_for_llm) > max_chars:
-                chunks = self._chunk_content(content_for_llm, max_chars)
-                content_for_llm = "\n\n".join(
-                    chunks[:3]
-                )
+            content_for_llm = self._limit_content(scraping_result.content)
 
             llm_prompt = self._build_extraction_prompt(schema, content_for_llm)
 
@@ -162,26 +163,11 @@ class ExtractionEngine:
             )
 
             provider_strategy = self._get_provider_strategy(request)
-            llm_response = await self.provider_manager.generate(
+            llm_response = await self.provider_manager.generate_with_failover(
                 llm_request,
                 preferred_provider=request.preferred_provider,
                 strategy=provider_strategy,
             )
-            if not llm_response.success:
-                alt_strategies = [
-                    ProviderStrategy.PERFORMANCE,
-                    ProviderStrategy.BALANCED,
-                    ProviderStrategy.ROUND_ROBIN,
-                ]
-                for alt in alt_strategies:
-                    alt_resp = await self.provider_manager.generate(
-                        llm_request,
-                        preferred_provider=None,
-                        strategy=alt,
-                    )
-                    if alt_resp.success:
-                        llm_response = alt_resp
-                        break
 
             if not llm_response.success:
                 return ExtractionResult(
@@ -327,23 +313,30 @@ class ExtractionEngine:
         )
         return final_prompt
 
+    def _limit_content(self, content: str) -> str:
+        """Keep the start of the page, up to MAX_CHUNKS chunks of MAX_CHUNK_CHARS."""
+        if len(content) <= MAX_CHUNK_CHARS * MAX_CHUNKS:
+            return content
+        return "".join(self._chunk_content(content, MAX_CHUNK_CHARS)[:MAX_CHUNKS])
+
     def _chunk_content(self, content: str, max_chars: int) -> list[str]:
-        """Split large content into reasonably sized chunks on paragraph boundaries."""
-        paragraphs = content.split("\n\n")
+        """Split content into chunks of at most max_chars; joining them restores it.
+
+        Cuts after a blank line if possible, else after a line break, else mid-line.
+        Only breaks in the last tenth of a chunk count, so chunks stay nearly full.
+        """
         chunks: list[str] = []
-        current: list[str] = []
-        current_len = 0
-        for para in paragraphs:
-            if current_len + len(para) + 2 <= max_chars:
-                current.append(para)
-                current_len += len(para) + 2
-            else:
-                if current:
-                    chunks.append("\n\n".join(current))
-                current = [para]
-                current_len = len(para)
-        if current:
-            chunks.append("\n\n".join(current))
+        start = 0
+        while len(content) - start > max_chars:
+            end = start + max_chars
+            for separator in ("\n\n", "\n"):
+                found = content.rfind(separator, start + max_chars * 9 // 10, end)
+                if found != -1:
+                    end = found + len(separator)
+                    break
+            chunks.append(content[start:end])
+            start = end
+        chunks.append(content[start:])
         return chunks
 
     def _get_provider_strategy(self, request: ExtractionRequest) -> ProviderStrategy:
@@ -415,11 +408,7 @@ class ExtractionEngine:
         for url, content, _meta in scraped:
             rid = f"{request.id}_{hash(url)}"
             ids.append(rid)
-            content_for_llm = content
-            max_chars = 40_000
-            if len(content_for_llm) > max_chars:
-                chunks = self._chunk_content(content_for_llm, max_chars)
-                content_for_llm = "\n\n".join(chunks[:3])
+            content_for_llm = self._limit_content(content)
 
             prompt = self._build_extraction_prompt(schema, content_for_llm)
             if request.enable_compression:

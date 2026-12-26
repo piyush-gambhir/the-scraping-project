@@ -1,3 +1,4 @@
+import asyncio
 from abc import ABC, abstractmethod
 from typing import Dict, Any, Optional, List, Tuple
 from pydantic import BaseModel
@@ -80,6 +81,32 @@ class BaseLLMProvider(ABC):
     def validate_api_key(self) -> bool:
         """Validate API key is present and potentially valid"""
         return bool(self.api_key and len(self.api_key) > 10)
+
+
+# Limit for one generate() call, SDK retries included. The SDKs wait up to 600s
+# for each HTTP request, and Gemini retries for up to 600s, so an answer that
+# they would return in that time is never cut off.
+GENERATE_LIMIT_SECONDS = 610
+
+
+async def generate_within_limit(
+    provider: BaseLLMProvider, request: LLMRequest
+) -> LLMResponse:
+    try:
+        return await asyncio.wait_for(
+            provider.generate(request), timeout=GENERATE_LIMIT_SECONDS
+        )
+    except TimeoutError:
+        return LLMResponse(
+            content="",
+            tokens_used=0,
+            cost_estimate=0.0,
+            provider=provider.name,
+            model=provider.default_model,
+            processing_time=GENERATE_LIMIT_SECONDS,
+            success=False,
+            error_message=f"No answer within {GENERATE_LIMIT_SECONDS}s",
+        )
 
 
 class ProviderCapabilities(BaseModel):

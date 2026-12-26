@@ -73,7 +73,7 @@ export function CommandK() {
       onClick={(event) => {
         if (event.target === dialog.current) dialog.current?.close();
       }}
-      className="mx-auto mt-[12vh] w-[min(34rem,calc(100vw-2rem))] rounded-xl border bg-popover p-2 text-popover-foreground shadow-2xl backdrop:bg-black/40"
+      className="mx-auto mt-[12vh] w-[min(34rem,calc(100vw-2rem))] rounded-xl bg-popover p-2 text-popover-foreground shadow-2xl backdrop:bg-black/40"
     >
       <form
         onSubmit={(event) => {
@@ -90,7 +90,7 @@ export function CommandK() {
           className="h-12 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
         />
       </form>
-      <ul className="max-h-80 overflow-y-auto border-t pt-2">
+      <ul className="max-h-80 overflow-y-auto pt-2">
         {results.map((item) => (
           <li key={item.href}>
             <button
