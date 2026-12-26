@@ -91,7 +91,7 @@ class ExtractionEngine:
 
         try:
             if getattr(settings, "respect_robots", True):
-                if not is_allowed_by_robots(url):
+                if not await is_allowed_by_robots(url):
                     return ExtractionResult(
                         id=result_id,
                         url=url,
