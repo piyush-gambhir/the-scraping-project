@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Menu, Moon, Sun, X } from "lucide-react";
-import { useTheme } from "next-themes";
+import { Menu, X } from "lucide-react";
 
 import { Wordmark } from "@/components/wordmark";
 import { site } from "@/lib/site";
@@ -16,7 +15,6 @@ const iconButton =
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { resolvedTheme, setTheme } = useTheme();
   const toggle = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLElement>(null);
 
@@ -39,12 +37,12 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`sticky top-0 z-50 border-b transition-colors duration-200 ${
+      className={`sticky top-0 z-50 transition-colors duration-200 ${
         open
           ? "bg-background"
           : scrolled
             ? "bg-background/85 backdrop-blur-md"
-            : "border-transparent"
+            : ""
       }`}
     >
       <div className="site-container flex h-16 items-center justify-between gap-4 md:grid md:grid-cols-[1fr_auto_1fr]">
@@ -68,17 +66,6 @@ export function SiteHeader() {
           <a href={site.repository} className={`${navLink} hidden sm:flex`}>
             GitHub
           </a>
-          <button
-            type="button"
-            aria-label="Toggle color theme"
-            onClick={() =>
-              setTheme(resolvedTheme === "dark" ? "light" : "dark")
-            }
-            className={`${iconButton} grid`}
-          >
-            <Moon className="size-4 dark:hidden" />
-            <Sun className="hidden size-4 dark:block" />
-          </button>
           <Link
             href={site.action.href}
             className="btn btn-primary ml-2 hidden min-h-9 px-3.5 text-sm sm:inline-flex"
@@ -104,7 +91,7 @@ export function SiteHeader() {
           ref={menu}
           id="mobile-menu"
           aria-label="Mobile"
-          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b bg-background pt-2 pb-5 md:hidden"
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto bg-background pt-2 pb-5 md:hidden"
         >
           <div className="site-container flex flex-col">
             {[...site.nav, { label: "GitHub", href: site.repository }].map(

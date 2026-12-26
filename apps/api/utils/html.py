@@ -4,6 +4,8 @@ from typing import List, Optional, Union
 import aiofiles
 import os
 
+from pathlib import Path
+
 from utils.logger import setup_logger
 
 logger = setup_logger(__name__)
@@ -15,18 +17,19 @@ async def save_html_to_file(html: str, file_path: str) -> None:
             logger.error("HTML content is empty. Cannot save.")
             return
 
-        if not file_path.startswith("/"):
-            file_path = f"./{file_path}"
-        else:
-            file_path = f".{file_path}"
+        base_dir = Path.cwd().resolve()
+        candidate = file_path.lstrip("/")
+        resolved = (base_dir / candidate).resolve()
+        if not resolved.is_relative_to(base_dir) or resolved == base_dir:
+            raise ValueError(f"Unsafe HTML output path outside working directory: {file_path!r}")
 
-        directory = os.path.dirname(file_path)
+        directory = resolved.parent
         os.makedirs(directory, exist_ok=True)
         logger.info(f"Ensured directory exists: {directory}")
 
-        async with aiofiles.open(file_path, "w", encoding="utf-8") as f:
+        async with aiofiles.open(resolved, "w", encoding="utf-8") as f:
             await f.write(html)
-        logger.info(f"HTML content successfully saved to {file_path}")
+        logger.info(f"HTML content successfully saved to {resolved}")
     except Exception as e:
         logger.error(f"Failed to save HTML content to file: {e}")
         raise
@@ -136,42 +139,39 @@ def remove_empty_tags(
     Recursively removes empty tags from the HTML.
     A tag is considered empty if it has no meaningful text and no child tags.
     Certain tags can be exempted from removal regardless of their content.
+
+    One bottom-up pass: a tag is judged after everything inside it, so a parent
+    that only held removed tags is itself seen as empty.
     """
     if isinstance(soup, str):
         soup = BeautifulSoup(soup, "html.parser")
 
-    while True:
-        empty_tags = soup.find_all(
-            lambda tag: (
-                isinstance(tag, Tag)
-                and tag.name not in self_closing_tags
-                and tag.name not in exempt_tags
-                and not tag.get_text(strip=True)
-                and not tag.find_all(True, recursive=False)
+    tags = soup.find_all(True)
+    removed = set()
+
+    # Reversed document order visits every child before its parent.
+    for tag in reversed(tags):
+        if tag.name == "img" and tag.get("src", "") == "":
+            remove = True
+        elif tag.name == "a" and not tag.has_attr("href"):
+            remove = True
+        elif tag.name in self_closing_tags or tag.name in exempt_tags:
+            remove = False
+        else:
+            # The strings get_text() would use for this tag (no comments etc.).
+            text_types = tag.interesting_string_types or tag.MAIN_CONTENT_STRING_TYPES
+            remove = all(
+                id(child) in removed
+                if isinstance(child, Tag)
+                else not child.get_text(strip=True, types=text_types)
+                for child in tag.contents
             )
-        )
+        if remove:
+            removed.add(id(tag))
 
-        img_a_tags_to_remove = soup.find_all(
-            lambda tag: (
-                (
-                    tag.name == "img"
-                    and (
-                        not tag.has_attr("src")
-                        or tag.has_attr("src")
-                        and tag["src"] == ""
-                    )
-                )
-                or (tag.name == "a" and not tag.has_attr("href"))
-            )
-        )
-
-        if not empty_tags and not img_a_tags_to_remove:
-            break
-
-        for tag in empty_tags:
-            tag.decompose()
-
-        for tag in img_a_tags_to_remove:
+    # Document order again: removing a tag also destroys everything inside it.
+    for tag in tags:
+        if id(tag) in removed and not tag.decomposed:
             tag.decompose()
 
     logger.info(

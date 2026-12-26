@@ -20,7 +20,7 @@ export function FieldEditor({
 
   return (
     <div>
-      <ul className="divide-y rounded-xl border">
+      <ul className="rows overflow-hidden rounded-xl">
         {fields.map((field, index) => {
           const label = field.name || `field ${index + 1}`;
           return (

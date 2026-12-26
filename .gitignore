@@ -38,6 +38,9 @@ ENV/
 *.mov
 *.avi
 
+# Website images are part of the site
+!apps/web/public/**
+
 # OS / editor
 .DS_Store
 Thumbs.db

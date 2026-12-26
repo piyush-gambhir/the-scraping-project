@@ -21,7 +21,6 @@ import { useState, type ReactNode } from "react";
 
 import { openCommandMenu } from "@/components/common/CommandK";
 import { Wordmark } from "@/components/wordmark";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 const GROUPS = [
   {
@@ -83,7 +82,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-svh flex-1 flex-col lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-svh flex-col gap-6 overflow-y-auto border-r bg-surface-1 p-3 lg:flex">
+      <aside className="sticky top-0 hidden h-svh flex-col gap-6 overflow-y-auto bg-surface-1 p-3 lg:flex">
         <Link
           href="/"
           className="focus-ring flex h-10 items-center rounded-md px-3"
@@ -94,7 +93,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
+        <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md">
           <div className="flex h-16 items-center gap-2 px-4 sm:px-8">
             <Link href="/" className="focus-ring rounded-md lg:hidden">
               <Wordmark />
@@ -102,7 +101,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={openCommandMenu}
-              className="hidden h-10 w-72 items-center gap-2.5 rounded-lg border bg-surface-2 px-3 text-[0.9375rem] text-muted-foreground transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-ring lg:flex"
+              className="hidden h-10 w-72 items-center gap-2.5 rounded-lg bg-surface-2 px-3 text-[0.9375rem] text-muted-foreground transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-ring lg:flex"
             >
               <Search className="size-4" />
               Go to a page
@@ -115,7 +114,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               >
                 Docs
               </Link>
-              <ThemeToggle />
               <button
                 type="button"
                 aria-label={open ? "Close menu" : "Open menu"}
@@ -128,7 +126,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             </div>
           </div>
           {open ? (
-            <div className="max-h-[calc(100svh-4rem)] overflow-y-auto border-t p-4 lg:hidden">
+            <div className="max-h-[calc(100svh-4rem)] overflow-y-auto p-4 lg:hidden">
               <Navigation onNavigate={() => setOpen(false)} />
             </div>
           ) : null}

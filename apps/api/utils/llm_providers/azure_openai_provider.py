@@ -19,6 +19,7 @@ class AzureOpenAIProvider(BaseLLMProvider):
         api_version: str = "2024-02-15-preview",
     ):
         super().__init__(api_key, model=deployment)
+        self.name = "azure_openai"  # the key ProviderManager uses
         self.endpoint = endpoint.rstrip("/")
         self.deployment = deployment
         self.api_version = api_version
