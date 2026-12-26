@@ -8,6 +8,19 @@ from utils.logger import setup_logger
 
 logger = setup_logger(__name__)
 
+DEFAULT_ARGS = ["--no-sandbox", "--disable-gpu"]
+
+
+def next_proxy() -> dict | None:
+    """The next proxy of the round robin over PROXY_LIST, or None if not enabled."""
+    if getattr(settings, "proxies_enabled", False) and settings.proxy_list:
+        proxies = [p.strip() for p in settings.proxy_list.split(",") if p.strip()]
+        if proxies:
+            if not hasattr(next_proxy, "_cycle"):
+                next_proxy._cycle = itertools.cycle(proxies)  # type: ignore[attr-defined]
+            return {"server": next(next_proxy._cycle)}  # type: ignore[attr-defined]
+    return None
+
 
 async def launch_browser(
     headless: bool = True,
@@ -34,19 +47,8 @@ async def launch_browser(
 
     playwright = await async_playwright().start()
     try:
-        launch_args = args or ["--no-sandbox", "--disable-gpu"]
-        proxy_dict = proxy
-        if (
-            proxy_dict is None
-            and getattr(settings, "proxies_enabled", False)
-            and settings.proxy_list
-        ):
-            proxies = [p.strip() for p in settings.proxy_list.split(",") if p.strip()]
-            if proxies:
-                if not hasattr(launch_browser, "_proxy_cycle"):
-                    launch_browser._proxy_cycle = itertools.cycle(proxies)  # type: ignore[attr-defined]
-                proxy_url = next(launch_browser._proxy_cycle)  # type: ignore[attr-defined]
-                proxy_dict = {"server": proxy_url}
+        launch_args = args or DEFAULT_ARGS
+        proxy_dict = proxy if proxy is not None else next_proxy()
         if browser_type == "chromium":
             browser = await playwright.chromium.launch(
                 headless=headless, args=launch_args, proxy=proxy_dict

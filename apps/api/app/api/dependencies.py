@@ -5,6 +5,7 @@ import structlog
 from utils.core.extraction_engine import ExtractionEngine
 from utils.queue.job_manager import JobManager
 from utils.monitoring.metrics import MetricsCollector
+from utils.playwright._async.shared_browser import close_shared_browser
 
 logger = structlog.get_logger()
 
@@ -50,6 +51,8 @@ async def get_metrics_collector() -> MetricsCollector:
 async def cleanup_dependencies():
     """Clean up all dependencies on shutdown"""
     global _extraction_engine, _job_manager, _metrics_collector
+
+    await close_shared_browser()
 
     if _extraction_engine:
         logger.info("Cleaning up extraction engine")

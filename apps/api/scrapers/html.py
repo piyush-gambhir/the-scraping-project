@@ -4,7 +4,7 @@ from typing import Optional
 from bs4 import BeautifulSoup
 
 from utils.logger import setup_logger
-from utils.playwright._async.browser import launch_browser
+from utils.playwright._async.shared_browser import get_shared_browser
 from utils.playwright._async.navigation import navigate_to_url
 from utils.playwright._async.html import get_html_content
 from utils.html import (
@@ -50,19 +50,16 @@ def _process_html(page_content: str, clean: bool) -> Optional[str]:
 
 
 async def scrape_html(url: str, clean: bool = False) -> ScriptResponseModel:
-    browser = None
-    context = None
-    page = None
-    playwright = None
-
     try:
         logger.info("Starting scrape for URL: %s", url)
 
-        browser, playwright, context, page = await launch_browser(create_context=True)
+        async with get_shared_browser().page() as page:
+            await navigate_to_url(
+                page=page, url=url, timeout=30000, raise_if_unreachable=True
+            )
 
-        await navigate_to_url(page=page, url=url, timeout=30000)
+            page_content = await get_html_content(page)
 
-        page_content = await get_html_content(page)
         if not page_content:
             logger.error("Failed to retrieve page content from %s", url)
             return ScriptResponseModel(
@@ -115,20 +112,3 @@ async def scrape_html(url: str, clean: bool = False) -> ScriptResponseModel:
                 )
             ],
         ).to_dict()
-
-    finally:
-        try:
-            if page:
-                await page.close()
-                logger.debug("Page closed")
-            if context:
-                await context.close()
-                logger.debug("Context closed")
-            if browser:
-                await browser.close()
-                logger.debug("Browser closed")
-            if playwright:
-                await playwright.stop()
-                logger.debug("Playwright stopped")
-        except Exception as cleanup_error:
-            logger.error(f"Error during cleanup: {str(cleanup_error)}")
