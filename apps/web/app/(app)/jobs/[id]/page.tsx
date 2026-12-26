@@ -59,7 +59,7 @@ export default async function JobPage({ params }: Props) {
           label="Pages processed"
           failed={job.status === "failed"}
         />
-        <dl className="mt-6 grid gap-5 border-t pt-5 sm:grid-cols-3">
+        <dl className="mt-6 grid gap-5 sm:grid-cols-3">
           {[
             ["Created", job.created_at],
             ["Tokens", job.total_tokens.toLocaleString("en-US")],
@@ -74,7 +74,7 @@ export default async function JobPage({ params }: Props) {
       </section>
 
       <h2 className="mt-10 mb-4 text-xl font-semibold">Results</h2>
-      <ul className="panel divide-y">
+      <ul className="panel rows">
         {job.results.map((result) => (
           <li
             key={result.url}

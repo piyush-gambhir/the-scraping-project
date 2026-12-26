@@ -1,5 +1,7 @@
 from selenium.webdriver.common.keys import Keys
 
+from .html import find_element
+
 
 def send_keypress(driver, by, value, key=Keys.ENTER, wait_time=10):
     """

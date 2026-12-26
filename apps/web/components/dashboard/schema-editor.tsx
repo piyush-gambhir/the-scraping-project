@@ -140,7 +140,7 @@ function EditorForm({
             >
               {JSON.stringify(schema, null, 2)}
             </pre>
-            <div className="space-y-3 border-t p-4">
+            <div className="space-y-3 p-4">
               {error ? (
                 <p role="alert" className="text-sm text-destructive">
                   {error}

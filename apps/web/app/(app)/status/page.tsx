@@ -27,7 +27,7 @@ export default function StatusPage() {
         }
       />
       <SampleNotice />
-      <ul className="panel divide-y">
+      <ul className="panel rows">
         {PARTS.map((part) => (
           <li
             key={part.name}
