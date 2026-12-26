@@ -190,6 +190,15 @@ class _Page:
         self.driver.world.pages.discard(self)
 
 
+@pytest.fixture(autouse=True)
+def inline_parser(monkeypatch):
+    # The virtual clock cannot see a parser thread waiting to wake the loop.
+    async def parse_inline(func, /, *args, **kwargs):
+        return func(*args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "to_thread", parse_inline)
+
+
 @pytest.fixture
 def world(monkeypatch):
     world = _World()
