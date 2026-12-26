@@ -37,4 +37,4 @@ def is_valid(body: bytes, signature: str, secret: str) -> bool:
 
 ## Delivery
 
-Reply with status 200 within 10 seconds. If your server cannot be reached, the request is sent again. Other status codes are logged and not sent again, so check the job itself if you miss an event.
+Reply with status 200 within 10 seconds. If your server cannot be reached, the request is sent again. If it stays unreachable, older `progress` events are skipped and only the newest event is tried. Other status codes are logged and not sent again, so check the job itself if you miss an event.
