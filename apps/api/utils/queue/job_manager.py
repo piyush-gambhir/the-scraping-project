@@ -1,13 +1,19 @@
 import asyncio
 import json
-from typing import Dict, List, Optional, Any
+from contextlib import aclosing
+from typing import AsyncIterator, Dict, List, Optional, Any
 from datetime import datetime, timedelta
 import structlog
 from redis import asyncio as aioredis
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from app.config import settings
-from ..models.extraction import BatchExtractionJob, ExtractionStatus, ExtractionResult
+from ..models.extraction import (
+    BatchExtractionJob,
+    ExtractionRequest,
+    ExtractionResult,
+    ExtractionStatus,
+)
 from ..core.extraction_engine import ExtractionEngine
 import hmac
 import hashlib
@@ -301,46 +307,86 @@ class JobManager:
 
         logger.info("Worker stopped", worker=worker_name)
 
+    async def _extract_in_order(
+        self, request: ExtractionRequest, size: int, ahead: int
+    ) -> AsyncIterator[List[ExtractionResult]]:
+        """Yield results in URL order, `size` at a time, with up to `size` URLs in flight.
+
+        URLs start at most `ahead` places after the first one not yielded yet, which
+        limits how many finished results a slow page can hold back.
+        """
+        urls = request.urls
+
+        def extract(batch_urls: List[str]):
+            batch_request = request.copy()
+            batch_request.urls = batch_urls
+            return self.extraction_engine.extract_batch(batch_request)
+
+        # One group after the other: provider bulk calls need the whole group in one
+        # request, and a repeated URL can use the cached result of an earlier group.
+        bulk = request.use_provider_bulk and request.bulk_min_urls <= size
+        if bulk or len(set(urls)) < len(urls):
+            for i in range(0, len(urls), size):
+                if self._shutdown:
+                    return
+                yield await extract(urls[i : i + size])
+            return
+
+        slots = asyncio.Semaphore(size)
+
+        async def run(i: int) -> List[ExtractionResult]:
+            async with slots:
+                if self._shutdown:
+                    return []
+                results = await extract([urls[i]])
+            for result in results:
+                # extract_batch numbers errors by position; keep the position in the group.
+                if result.id == f"{request.id}_0":
+                    result.id = f"{request.id}_{i % size}"
+            return results
+
+        tasks: List[asyncio.Task] = []
+        try:
+            for start in range(0, len(urls), size):
+                for i in range(len(tasks), min(start + ahead, len(urls))):
+                    tasks.append(asyncio.create_task(run(i)))
+                batch = [r for t in tasks[start : start + size] for r in await t]
+                if batch:
+                    yield batch
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
     async def _process_job(self, job: BatchExtractionJob, worker_name: str):
         """Process a single batch job"""
         logger.info("Starting job processing", job_id=job.id, worker=worker_name)
 
-        batch_size = 5
-        urls = job.request.urls
+        in_order = self._extract_in_order(job.request, size=5, ahead=30)
+        async with aclosing(in_order) as batches:
+            async for batch_results in batches:
+                for result in batch_results:
+                    job.results.append(result)
 
-        for i in range(0, len(urls), batch_size):
-            if self._shutdown:
-                break
+                    if result.status == ExtractionStatus.COMPLETED:
+                        job.completed_urls += 1
+                    else:
+                        job.failed_urls += 1
 
-            batch_urls = urls[i : i + batch_size]
+                job.update_progress()
+                await self.update_job(job)
 
-            batch_request = job.request.copy()
-            batch_request.urls = batch_urls
+                if job.request.webhook_url:
+                    await self._send_webhook_notification(job, "progress")
 
-            batch_results = await self.extraction_engine.extract_batch(batch_request)
-
-            for result in batch_results:
-                job.results.append(result)
-
-                if result.status == ExtractionStatus.COMPLETED:
-                    job.completed_urls += 1
-                else:
-                    job.failed_urls += 1
-
-            job.update_progress()
-            await self.update_job(job)
-
-            if job.request.webhook_url:
-                await self._send_webhook_notification(job, "progress")
-
-            logger.info(
-                "Batch processed",
-                job_id=job.id,
-                worker=worker_name,
-                progress=job.progress,
-                completed=job.completed_urls,
-                failed=job.failed_urls,
-            )
+                logger.info(
+                    "Batch processed",
+                    job_id=job.id,
+                    worker=worker_name,
+                    progress=job.progress,
+                    completed=job.completed_urls,
+                    failed=job.failed_urls,
+                )
 
         job.completed_at = datetime.utcnow()
         await self.update_job(job)
